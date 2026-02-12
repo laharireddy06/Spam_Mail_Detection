@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Email Spam Detector</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+.glow {
+  box-shadow: 0 0 25px rgba(34,211,238,0.6);
+}
+
+.slide-in {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-black to-slate-900 text-white">
+
+<div class="max-w-5xl mx-auto p-10">
+
+<!-- HEADER -->
+<h1 class="text-center text-5xl font-bold text-cyan-400">
+Email Spam Detector
+</h1>
+
+<p class="text-center text-gray-400 mt-3">
+Frontend + Flask Backend Demo
+</p>
+
+<!-- INPUT CARD -->
+<div class="bg-slate-800/60 p-8 mt-12 rounded-2xl">
+
+<textarea id="email"
+class="w-full h-32 bg-black p-4 rounded-xl focus:outline-none"
+placeholder="Paste email here..."></textarea>
+
+<button id="analyzeBtn"
+onclick="analyze()"
+class="mt-5 w-full bg-cyan-600 hover:bg-cyan-700 p-4 rounded-xl glow
+transition-all duration-300 flex justify-center items-center">
+
+<span id="btnText">Analyze Email</span>
+<span id="spinner" class="hidden ml-3 animate-spin">⏳</span>
+
+</button>
+
+</div>
+
+<!-- RESULT -->
+<div id="result"
+class="hidden bg-slate-800/70 mt-10 p-8 rounded-2xl
+transition-all duration-700 transform opacity-0 translate-y-6">
+
+<h2 id="label" class="text-3xl font-bold"></h2>
+
+<div class="mt-5">
+<p>Confidence</p>
+
+<div class="bg-gray-700 h-4 rounded overflow-hidden">
+<div id="bar"
+class="bg-green-500 h-4 rounded w-[0%] transition-all duration-700"></div>
+</div>
+
+<canvas id="confidenceChart" class="mt-6"></canvas>
+
+</div>
+
+</div>
+
+<!-- NLP PIPELINE -->
+<div class="bg-slate-800/60 mt-12 p-8 rounded-2xl">
+
+<h3 class="text-xl mb-4">NLP Pipeline</h3>
+
+<div class="grid grid-cols-5 gap-4 text-center">
+
+<div class="bg-slate-700 p-4 rounded-xl">Input</div>
+<div class="bg-slate-700 p-4 rounded-xl">Clean</div>
+<div class="bg-slate-700 p-4 rounded-xl">Tokens</div>
+<div class="bg-slate-700 p-4 rounded-xl">Scoring</div>
+<div class="bg-slate-700 p-4 rounded-xl">Result</div>
+
+</div>
+
+</div>
+
+<!-- API VIEW -->
+<div class="bg-black mt-12 p-6 rounded-xl text-green-400 text-sm font-mono">
+
+<h3 class="text-white mb-3">API Response</h3>
+<pre id="apiBox">{}</pre>
+
+</div>
+
+</div>
+
+<!-- ================= SCRIPT ================= -->
+<script>
+
+let chart;
+
+async function analyze() {
+
+const text = document.getElementById("email").value;
+
+if (!text.trim()) {
+  alert("Paste email text first!");
+  return;
+}
+
+const btnText = document.getElementById("btnText");
+const spinner = document.getElementById("spinner");
+
+btnText.innerText = "Analyzing...";
+spinner.classList.remove("hidden");
+
+const result = document.getElementById("result");
+const label = document.getElementById("label");
+const bar = document.getElementById("bar");
+const apiBox = document.getElementById("apiBox");
+
+result.classList.remove("hidden");
+
+try {
+
+const response = await fetch("http://127.0.0.1:8000/predict", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text })
+});
+
+if (!response.ok) {
+  throw new Error("Backend error");
+}
+
+const data = await response.json();
+
+btnText.innerText = "Analyze Email";
+spinner.classList.add("hidden");
+
+setTimeout(() => {
+  result.classList.add("slide-in");
+  result.classList.remove("opacity-0","translate-y-6");
+},50);
+
+const confidence = data.confidence;
+const isSpam = data.prediction === "Spam";
+
+label.innerText = isSpam ? "🚨 Spam" : "✅ Not Spam";
+
+if (isSpam) {
+  label.className = "text-red-400 text-3xl font-bold";
+  bar.className = "bg-red-500 h-4 rounded transition-all duration-700";
+} else {
+  label.className = "text-green-400 text-3xl font-bold";
+  bar.className = "bg-green-500 h-4 rounded transition-all duration-700";
+}
+
+bar.style.width = confidence + "%";
+
+drawChart(confidence);
+
+apiBox.innerText = JSON.stringify({
+  backend: "flask",
+  prediction: data.prediction,
+  confidence: confidence,
+  endpoint: "/predict"
+}, null, 2);
+
+}
+catch(err){
+
+console.error(err);
+alert("❌ Flask backend not running or unreachable!");
+
+btnText.innerText = "Analyze Email";
+spinner.classList.add("hidden");
+
+}
+
+}
+
+// ---------------------------
+function drawChart(value){
+
+const ctx = document.getElementById("confidenceChart");
+
+if(chart) chart.destroy();
+
+chart = new Chart(ctx,{
+type:"bar",
+data:{
+labels:["Spam Confidence"],
+datasets:[{
+data:[value]
+}]
+},
+options:{
+scales:{
+y:{min:0,max:100}
+}
+}
+});
+
+}
+
+</script> 
+
+</body>
+</html>
